@@ -225,6 +225,54 @@ def test_neo_v3_mislabeled_legacy_sidecar_does_not_conflict_with_new_filename(tm
     assert conflicts == {"ep1": legacy.name}
 
 
+@pytest.mark.parametrize(("provider", "result_id"), [
+    ("subhd", "585SpQ"),
+    ("subhd", None),
+    (None, None),
+])
+def test_neo_v3_logs_online_source_after_subtitle_is_written(tmp_path, monkeypatch, provider, result_id):
+    neo, _, _ = load_plugin_module("plugins.v3", "NeoSubtitleMaster")
+    plugin = neo.NeoSubtitleMaster()
+    monkeypatch.setattr(plugin, "_target_from_entry", lambda entry: {"label": entry["basename"]})
+    monkeypatch.setattr(plugin, "_invalidate_match_history_cache", lambda: None)
+    writer = plugin.services.writer()
+    video = tmp_path / "Show.S01E01.mkv"
+    video.touch()
+    source = tmp_path / "downloaded.srt"
+    source.write_text(_srt_text(CHINESE_LINES + ENGLISH_LINES), encoding="utf-8")
+    target = {"id": "ep1", "basename": video.stem, "path": str(video)}
+    upload = {
+        "upload_id": "one", "source_name": source.name, "stored_path": str(source),
+        "online_source": provider, "online_result_id": result_id,
+    }
+    operations = writer.build_write_operations(
+        [{"upload_id": "one", "target_id": "ep1", "language_suffix": "chi&eng"}],
+        {"one": upload},
+        {"ep1": target},
+    )
+    destination = operations[0]["destination_path"]
+    logged = []
+
+    def log(message, *args):
+        if "在线字幕已写入" in message:
+            assert destination.is_file()
+            logged.append(args)
+
+    monkeypatch.setattr(writer._logger, "info", log)
+    conflicts = {}
+    written, _, _ = writer.write_operations_to_disk(
+        session_dir=tmp_path / "session", operations=operations, fix_timeline=False, write_conflicts=conflicts,
+    )
+    assert len(written) == 1
+    expected = [(provider, result_id or "-", video.name, destination.name)] if provider else []
+    assert logged == expected
+    written, _, _ = writer.write_operations_to_disk(
+        session_dir=tmp_path / "session", operations=operations, fix_timeline=False, write_conflicts=conflicts,
+    )
+    assert not written and conflicts == {"ep1": destination.name}
+    assert logged == expected
+
+
 @pytest.mark.parametrize("generation", ["v2", "v3"])
 def test_neo_and_legacy_register_as_independent_plugins(monkeypatch, generation):
     package_dir = f"plugins.{generation}"

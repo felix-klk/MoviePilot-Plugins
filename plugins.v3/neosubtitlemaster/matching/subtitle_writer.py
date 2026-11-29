@@ -568,6 +568,13 @@ class SubtitleWriter:
                 backup_path = backup_subtitle_if_needed(destination_path)
                 shutil.copyfile(operation["write_source_path"], temp_path)
                 temp_path.replace(destination_path)
+                upload = operation["upload_info"]
+                if upload.get("online_source"):
+                    self._logger.info(
+                        "[NeoSubtitleMaster] 在线字幕已写入 provider=%s result_id=%s target=%s file=%s",
+                        upload["online_source"], upload.get("online_result_id") or "-",
+                        operation["video_path"].name, destination_path.name,
+                    )
                 timeline_result = operation.get("timeline_result")
                 written_results.append(
                     {
