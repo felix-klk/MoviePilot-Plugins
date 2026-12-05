@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import Config, { d as defaultOnlineProviderIds, o as onlineResultLanguageFilterCategory, a as onlineLanguageItems, b as onlineProviderItems, c as onlineResultKey, i as isOnlineResultDownloadable, e as isForeignOnlineResult, p as providerName, f as providerPriority, g as onlineResultLanguagePriority, h as onlineResultIdentityPriority, _ as _export_sfc, u as unwrapResponse, j as errorMessage, k as createNeoSubtitleMasterApi, s as seasonLabel, l as formatBytes, t as timelineMetaItems, m as compactTargetName, n as historyMediaStat, q as formatMediaType, r as mediaLabel, v as timelineResultText, w as mediaStat, x as onlineResultMeta, y as providerProgressText, z as providerProgressColor, A as buildOutputName, B as rarDependencyModeLabel } from './__federation_expose_Config-bhMJ3gY3.js';
+import Config, { d as defaultOnlineProviderIds, o as onlineResultLanguageFilterCategory, a as onlineLanguageItems, b as onlineProviderItems, c as onlineResultKey, i as isOnlineResultDownloadable, e as isForeignOnlineResult, p as providerName, f as providerPriority, g as onlineResultLanguagePriority, h as onlineResultIdentityPriority, _ as _export_sfc, u as unwrapResponse, j as errorMessage, k as createNeoSubtitleMasterApi, s as seasonLabel, l as formatBytes, t as timelineMetaItems, m as compactTargetName, n as historyMediaStat, q as formatMediaType, r as mediaLabel, v as timelineResultText, w as mediaStat, x as onlineResultMeta, y as providerProgressText, z as providerProgressColor, A as buildOutputName, B as rarDependencyModeLabel } from './__federation_expose_Config-D5CVIDIU.js';
 
 const INSTALL_HINT = '请先安装并启用';
 
@@ -560,6 +560,7 @@ function useAutoTransferQueue({
   const autoQueueActionTaskId = ref$f('');
   const batchFollowupResult = ref$f(null);
   let autoQueueTimer = null;
+  let historyRevision = 0;
 
   watch(autoQueueDialog, (open) => {
     if (!open) batchFollowupResult.value = null;
@@ -567,7 +568,8 @@ function useAutoTransferQueue({
 
   const autoQueueSummary = computed$e(() => autoTransferQueue.value?.summary || {});
   const autoQueueTasks = computed$e(() => autoTransferQueue.value?.tasks || []);
-  const autoQueueActive = computed$e(() => Number(autoQueueSummary.value.active || 0) > 0);
+  const autoQueueActive = computed$e(() =>
+    Number(autoQueueSummary.value.active || 0) > Number(autoQueueSummary.value.waiting_verification || 0));
   const autoQueueSummaryText = computed$e(() => {
     const parts = [];
     if (autoQueueSummary.value.in_progress) parts.push(`${autoQueueSummary.value.in_progress} 个处理中`);
@@ -575,6 +577,7 @@ function useAutoTransferQueue({
     const pending = Number(autoQueueSummary.value.pending || 0) - waiting;
     if (pending) parts.push(`${pending} 个排队`);
     if (waiting) parts.push(`${waiting} 个等待补搜`);
+    if (autoQueueSummary.value.waiting_verification) parts.push(`${autoQueueSummary.value.waiting_verification} 个待公众号验证`);
     if (autoQueueSummary.value.failed) parts.push(`${autoQueueSummary.value.failed} 个失败`);
     if (autoQueueSummary.value.completed) parts.push(`${autoQueueSummary.value.completed} 个完成`);
     if (autoQueueSummary.value.skipped) parts.push(`${autoQueueSummary.value.skipped} 个跳过`);
@@ -603,8 +606,10 @@ function useAutoTransferQueue({
   }
 
   async function loadAutoTransferQueue() {
+    const revision = historyRevision;
     try {
       const response = await pluginApi.value.autoTransferQueue();
+      if (revision !== historyRevision) return
       autoTransferQueue.value = unwrapResponse(response) || autoTransferQueue.value;
       scheduleAutoQueuePolling();
     } catch (err) {
@@ -637,13 +642,15 @@ function useAutoTransferQueue({
 
   async function clearAutoTransferHistory() {
     if (autoQueueMutating.value) return
-    if (!window.confirm('确认清空已完成、已跳过和失败的自动入库历史任务？正在处理的任务会保留。')) return
+    if (!window.confirm('确认清空待公众号验证、已完成、已跳过和失败的任务？排队中和处理中的任务会保留。')) return
     autoQueueMutating.value = true;
     error.value = '';
     try {
       const response = await pluginApi.value.clearAutoTransferHistory();
+      historyRevision += 1;
       autoTransferQueue.value = unwrapResponse(response) || autoTransferQueue.value;
       message.value = response?.message || '已清空自动入库历史任务';
+      scheduleAutoQueuePolling();
     } catch (err) {
       error.value = errorMessage(err, '清空自动入库历史失败');
     } finally {
@@ -3084,12 +3091,13 @@ const _hoisted_6$8 = {
 };
 const _hoisted_7$8 = { class: "auto-queue-copy" };
 const _hoisted_8$8 = ["title"];
-const _hoisted_9$8 = { key: 0 };
-const _hoisted_10$7 = {
+const _hoisted_9$8 = ["href"];
+const _hoisted_10$7 = { key: 1 };
+const _hoisted_11$6 = {
   key: 0,
   class: "auto-queue-actions"
 };
-const _hoisted_11$6 = {
+const _hoisted_12$5 = {
   key: 2,
   class: "empty-state compact-empty"
 };
@@ -3123,6 +3131,10 @@ const _sfc_main$d = {
 const props = __props;
 
 const skippedFollowupItems = computed$6(() => (props.batchFollowupResult?.items || []).filter(item => item.status !== 'queued'));
+const hasClearableTasks = computed$6(() => {
+  const { total = 0, pending = 0, in_progress: inProgress = 0 } = props.autoTransferQueue.summary || {};
+  return total > pending + inProgress
+});
 const followupReasons = {
   already_active: '已在队列',
   recent: '刚处理过',
@@ -3170,7 +3182,7 @@ return (_ctx, _cache) => {
                 _createElementVNode$c("p", null, _toDisplayString$a(__props.autoQueueSummaryText), 1)
               ]),
               _createElementVNode$c("div", _hoisted_1$d, [
-                (__props.autoQueueTasks.some(task => !['pending', 'in_progress'].includes(task.status)))
+                (hasClearableTasks.value)
                   ? (_openBlock$d(), _createBlock$d(_component_VBtn, {
                       key: 0,
                       variant: "text",
@@ -3260,12 +3272,20 @@ return (_ctx, _cache) => {
                             ]),
                             _: 2
                           }, 1032, ["text"]),
+                          (task.status === 'waiting_verification' && /^https?:\/\//i.test(task.result?.verification_url || ''))
+                            ? (_openBlock$d(), _createElementBlock$d("a", {
+                                key: 0,
+                                href: task.result.verification_url,
+                                target: "_blank",
+                                rel: "noopener noreferrer"
+                              }, "打开触发验证的 SubHD 页面", 8, _hoisted_9$8))
+                            : _createCommentVNode$d("", true),
                           (task.next_run_at)
-                            ? (_openBlock$d(), _createElementBlock$d("small", _hoisted_9$8, "下次 " + _toDisplayString$a(task.next_run_at), 1))
+                            ? (_openBlock$d(), _createElementBlock$d("small", _hoisted_10$7, "下次 " + _toDisplayString$a(task.next_run_at), 1))
                             : _createCommentVNode$d("", true)
                         ]),
                         (task.can_retry)
-                          ? (_openBlock$d(), _createElementBlock$d("div", _hoisted_10$7, [
+                          ? (_openBlock$d(), _createElementBlock$d("div", _hoisted_11$6, [
                               (task.can_force_low_confidence)
                                 ? (_openBlock$d(), _createBlock$d(_component_VBtn, {
                                     key: 0,
@@ -3290,7 +3310,7 @@ return (_ctx, _cache) => {
                                 onClick: $event => (_ctx.$emit('retry-auto-transfer-task', task))
                               }, {
                                 default: _withCtx$b(() => [
-                                  _createTextVNode$a(_toDisplayString$a(task.waiting_bilingual ? '立即补搜' : '重试'), 1)
+                                  _createTextVNode$a(_toDisplayString$a(task.status === 'waiting_verification' ? '重新检查' : task.waiting_bilingual ? '立即补搜' : '重试'), 1)
                                 ]),
                                 _: 2
                               }, 1032, ["loading", "disabled", "onClick"]),
@@ -3313,7 +3333,7 @@ return (_ctx, _cache) => {
                       ], 2))
                     }), 128))
                   ]))
-                : (_openBlock$d(), _createElementBlock$d("div", _hoisted_11$6, " 当前没有自动入库任务。 "))
+                : (_openBlock$d(), _createElementBlock$d("div", _hoisted_12$5, " 当前没有自动入库任务。 "))
             ]),
             _: 1
           })
@@ -3327,7 +3347,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const AutoTransferQueueDialog = /*#__PURE__*/_export_sfc(_sfc_main$d, [['__scopeId',"data-v-955f60ec"]]);
+const AutoTransferQueueDialog = /*#__PURE__*/_export_sfc(_sfc_main$d, [['__scopeId',"data-v-0afe8135"]]);
 
 const {renderList:_renderList$7,Fragment:_Fragment$9,openBlock:_openBlock$c,createElementBlock:_createElementBlock$c,createCommentVNode:_createCommentVNode$c,toDisplayString:_toDisplayString$9,createElementVNode:_createElementVNode$b,resolveComponent:_resolveComponent$c,createVNode:_createVNode$b,createTextVNode:_createTextVNode$9,withCtx:_withCtx$a,createBlock:_createBlock$c} = await importShared('vue');
 
@@ -5650,7 +5670,14 @@ return (_ctx, _cache) => {
                                     }, [
                                       _createElementVNode$6("div", _hoisted_21$1, [
                                         _createElementVNode$6("strong", null, _toDisplayString$4(subtitle.name), 1),
-                                        _createElementVNode$6("span", null, _toDisplayString$4(__props.formatBytes(subtitle.size)) + " · " + _toDisplayString$4(subtitle.modified_at || '未知时间'), 1)
+                                        _createElementVNode$6("span", null, [
+                                          (subtitle.language_label)
+                                            ? (_openBlock$6(), _createElementBlock$6(_Fragment$6, { key: 0 }, [
+                                                _createTextVNode$4(_toDisplayString$4(subtitle.language_label) + " · ", 1)
+                                              ], 64))
+                                            : _createCommentVNode$6("", true),
+                                          _createTextVNode$4(" " + _toDisplayString$4(__props.formatBytes(subtitle.size)) + " · " + _toDisplayString$4(subtitle.modified_at || '未知时间'), 1)
+                                        ])
                                       ]),
                                       _createElementVNode$6("div", _hoisted_22, [
                                         _createVNode$6(_component_VBtn, {
@@ -5742,7 +5769,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const TargetDetailPanel = /*#__PURE__*/_export_sfc(_sfc_main$6, [['__scopeId',"data-v-6b349af2"]]);
+const TargetDetailPanel = /*#__PURE__*/_export_sfc(_sfc_main$6, [['__scopeId',"data-v-ecba28ef"]]);
 
 const {toDisplayString:_toDisplayString$3,createElementVNode:_createElementVNode$5,resolveComponent:_resolveComponent$5,createVNode:_createVNode$5,withCtx:_withCtx$4,createTextVNode:_createTextVNode$3,openBlock:_openBlock$5,createBlock:_createBlock$5,createCommentVNode:_createCommentVNode$5,mergeProps:_mergeProps$3,renderList:_renderList$3,Fragment:_Fragment$5,createElementBlock:_createElementBlock$5,normalizeClass:_normalizeClass$4,withKeys:_withKeys} = await importShared('vue');
 
@@ -6487,7 +6514,14 @@ return (_ctx, _cache) => {
                   }, [
                     _createElementVNode$4("div", null, [
                       _createElementVNode$4("strong", null, _toDisplayString$2(subtitle.name), 1),
-                      _createElementVNode$4("span", null, _toDisplayString$2(__props.detail.formatBytes(subtitle.size)) + " · " + _toDisplayString$2(subtitle.modified_at || '未知时间'), 1)
+                      _createElementVNode$4("span", null, [
+                        (subtitle.language_label)
+                          ? (_openBlock$4(), _createElementBlock$4(_Fragment$4, { key: 0 }, [
+                              _createTextVNode$2(_toDisplayString$2(subtitle.language_label) + " · ", 1)
+                            ], 64))
+                          : _createCommentVNode$4("", true),
+                        _createTextVNode$2(" " + _toDisplayString$2(__props.detail.formatBytes(subtitle.size)) + " · " + _toDisplayString$2(subtitle.modified_at || '未知时间'), 1)
+                      ])
                     ]),
                     _createElementVNode$4("div", _hoisted_11$2, [
                       _createVNode$4(_component_VBtn, {
@@ -6532,7 +6566,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const MobileTargetCard = /*#__PURE__*/_export_sfc(_sfc_main$4, [['__scopeId',"data-v-4c298554"]]);
+const MobileTargetCard = /*#__PURE__*/_export_sfc(_sfc_main$4, [['__scopeId',"data-v-a41386ae"]]);
 
 const {resolveComponent:_resolveComponent$3,createVNode:_createVNode$3,createElementVNode:_createElementVNode$3,openBlock:_openBlock$3,createElementBlock:_createElementBlock$3,createCommentVNode:_createCommentVNode$3,toDisplayString:_toDisplayString$1,renderList:_renderList$1,Fragment:_Fragment$3,normalizeClass:_normalizeClass$2,createTextVNode:_createTextVNode$1,withCtx:_withCtx$2,createBlock:_createBlock$3} = await importShared('vue');
 

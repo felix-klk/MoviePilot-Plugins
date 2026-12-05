@@ -335,11 +335,12 @@ class AutoTransferQueue:
 
     def clear_history(self) -> int:
         owner = self._owner
+        retained_statuses = AUTO_TRANSFER_ACTIVE_STATUSES - {WAITING_VERIFICATION}
         with owner._transfer_auto_lock:
             removable = [
                 task_id
                 for task_id, task in (owner._auto_transfer_tasks or OrderedDict()).items()
-                if task.get("status") not in AUTO_TRANSFER_ACTIVE_STATUSES
+                if task.get("status") not in retained_statuses
             ]
             for task_id in removable:
                 owner._auto_transfer_tasks.pop(task_id, None)

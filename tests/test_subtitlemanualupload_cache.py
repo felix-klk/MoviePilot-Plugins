@@ -4146,6 +4146,31 @@ def test_v3_auto_transfer_expiry_and_manual_clear_keep_pending_task(tmp_path, du
     assert [item["id"] for item in json.loads(state_path.read_text(encoding="utf-8"))["tasks"]] == [pending_id]
 
 
+@pytest.mark.parametrize("durable_auto_transfer_queue", [("plugins.v3", "NeoSubtitleMaster")], indirect=True)
+def test_neo_v3_clear_history_removes_all_verification_tasks(tmp_path, durable_auto_transfer_queue):
+    new_queue, _, state_path, _ = durable_auto_transfer_queue
+    plugin, service, _ = new_queue()
+    statuses = ["waiting_verification"] * 10 + ["completed", "skipped", "failed", "pending", "in_progress"]
+    entries = [make_auto_entry(tmp_path, filename=f"Episode-{index}.mkv") for index in range(len(statuses))]
+    assert service.enqueue_transfer_auto_entries(entries) == (len(statuses), 0)
+    kept_tasks = {}
+    for task_id, status in zip(list(plugin._auto_transfer_tasks), statuses):
+        service.update_auto_transfer_task(task_id, status=status)
+        if status in {"pending", "in_progress"}:
+            kept_tasks[task_id] = status
+
+    override_services(plugin, auto_transfer=service)
+    clear_endpoint = api_endpoint(plugin, "/auto_transfer_queue/clear_history")
+    data = asyncio.run(clear_endpoint(FakeRequest({})))["data"]
+
+    assert data["cleared"] == 13
+    assert data["summary"]["waiting_verification"] == 0
+    assert {task["id"]: task["status"] for task in data["tasks"]} == kept_tasks
+    assert {task["id"] for task in json.loads(state_path.read_text(encoding="utf-8"))["tasks"]} == set(kept_tasks)
+    _, restored_service, _ = new_queue(resume=False)
+    assert {task["id"] for task in restored_service.auto_transfer_queue_snapshot()["tasks"]} == set(kept_tasks)
+
+
 def _queue_subtitle_text(*, bilingual):
     dialogue = [
         ("我们已经完成了所有准备工作。", "We have finished all of the preparations."),

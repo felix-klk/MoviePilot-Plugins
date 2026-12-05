@@ -13,6 +13,10 @@ const props = defineProps({
 })
 
 const skippedFollowupItems = computed(() => (props.batchFollowupResult?.items || []).filter(item => item.status !== 'queued'))
+const hasClearableTasks = computed(() => {
+  const { total = 0, pending = 0, in_progress: inProgress = 0 } = props.autoTransferQueue.summary || {}
+  return total > pending + inProgress
+})
 const followupReasons = {
   already_active: '已在队列',
   recent: '刚处理过',
@@ -58,7 +62,7 @@ defineEmits([
         </div>
         <div class="online-title-actions">
           <VBtn
-            v-if="autoQueueTasks.some(task => !['pending', 'in_progress'].includes(task.status))"
+            v-if="hasClearableTasks"
             variant="text"
             color="error"
             prepend-icon="mdi-delete-sweep-outline"

@@ -29,6 +29,7 @@ export function useAutoTransferQueue({
   const autoQueueActionTaskId = ref('')
   const batchFollowupResult = ref(null)
   let autoQueueTimer = null
+  let historyRevision = 0
 
   watch(autoQueueDialog, (open) => {
     if (!open) batchFollowupResult.value = null
@@ -74,8 +75,10 @@ export function useAutoTransferQueue({
   }
 
   async function loadAutoTransferQueue() {
+    const revision = historyRevision
     try {
       const response = await pluginApi.value.autoTransferQueue()
+      if (revision !== historyRevision) return
       autoTransferQueue.value = unwrapResponse(response) || autoTransferQueue.value
       scheduleAutoQueuePolling()
     } catch (err) {
@@ -108,13 +111,15 @@ export function useAutoTransferQueue({
 
   async function clearAutoTransferHistory() {
     if (autoQueueMutating.value) return
-    if (!window.confirm('确认清空已完成、已跳过和失败的自动入库历史任务？正在处理的任务会保留。')) return
+    if (!window.confirm('确认清空待公众号验证、已完成、已跳过和失败的任务？排队中和处理中的任务会保留。')) return
     autoQueueMutating.value = true
     error.value = ''
     try {
       const response = await pluginApi.value.clearAutoTransferHistory()
+      historyRevision += 1
       autoTransferQueue.value = unwrapResponse(response) || autoTransferQueue.value
       message.value = response?.message || '已清空自动入库历史任务'
+      scheduleAutoQueuePolling()
     } catch (err) {
       error.value = errorMessage(err, '清空自动入库历史失败')
     } finally {
