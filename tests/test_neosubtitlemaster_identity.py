@@ -1,13 +1,66 @@
 from __future__ import annotations
 
+from io import BytesIO
 import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
 from test_subtitlemanualupload_cache import load_plugin_module, plugin_submodule
+
+
+def test_neo_v3_retries_legacy_encoding_with_larger_sample(monkeypatch):
+    import charset_normalizer
+
+    neo, _, _ = load_plugin_module("plugins.v3", "NeoSubtitleMaster")
+    encoding = plugin_submodule(neo, "matching.subtitle_encoding")
+    text = "1\n00:00:01,000 --> 00:00:03,000\n這是一條繁體字幕。\n" * 100
+    raw = text.encode("gb18030")
+    sample_sizes = []
+
+    def detect(data, *, cp_isolation, chunk_size=None):
+        assert data == raw and "gb18030" in cp_isolation
+        sample_sizes.append(chunk_size)
+        candidate = SimpleNamespace(encoding="gb18030", percent_chaos=0) if chunk_size else None
+        return SimpleNamespace(best=lambda: candidate)
+
+    monkeypatch.setattr(charset_normalizer, "from_bytes", detect)
+    assert encoding.decode_subtitle_bytes(raw) == (text, "gb18030")
+    assert sample_sizes == [None, 4096]
+
+
+@pytest.mark.parametrize("has_valid_episode", [True, False])
+def test_neo_v3_online_season_keeps_valid_episodes_when_encoding_check_fails(
+    tmp_path, monkeypatch, has_valid_episode,
+):
+    import charset_normalizer
+
+    neo, _, _ = load_plugin_module("plugins.v3", "NeoSubtitleMaster")
+    uploader = neo.NeoSubtitleMaster._upload_session_service_for_path(tmp_path)
+    warnings = []
+    monkeypatch.setattr(uploader, "_logger_warning", lambda message, *args: warnings.append(message % args))
+    monkeypatch.setattr(charset_normalizer, "from_bytes", lambda *args, **kwargs: SimpleNamespace(best=lambda: None))
+    unreadable = "1\n00:00:01,000 --> 00:00:03,000\n這是繁體字幕。\n".encode("gb18030")
+    usable = "1\n00:00:01,000 --> 00:00:03,000\n这是一条双语字幕。\nA bilingual subtitle.\n".encode()
+    data = BytesIO()
+    bad_member = "season/S06E05.繁体.srt"
+    with ZipFile(data, "w") as archive:
+        archive.writestr(bad_member, unreadable)
+        if has_valid_episode:
+            archive.writestr("season/S06E06.双语.srt", usable)
+
+    if not has_valid_episode:
+        with pytest.raises(ValueError, match=bad_member):
+            uploader.extract_online_subtitle_files("season.zip", data.getvalue(), tmp_path)
+        return
+
+    prepared = uploader.extract_online_subtitle_files("season.zip", data.getvalue(), tmp_path)
+    assert [item["source_name"] for item in prepared] == ["S06E06.双语.srt"]
+    assert Path(prepared[0]["stored_path"]).read_bytes() == usable
+    assert any(bad_member in message and "无法可靠识别字幕编码" in message for message in warnings)
 
 
 @pytest.mark.parametrize("duplicate, recovered_size", [(False, 8), (False, 4), (True, 8)])

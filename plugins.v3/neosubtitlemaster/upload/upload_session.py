@@ -898,8 +898,11 @@ class UploadSessionService:
 
     def extract_online_subtitle_files(self, upload_name, raw_bytes, session_dir):
         files = self.extract_subtitle_files(upload_name, raw_bytes, session_dir)
-        validate_online_subtitle_files(files)
-        return files
+        return validate_online_subtitle_files(
+            files,
+            allow_partial=Path(upload_name or "").suffix.lower() in self._archive_exts,
+            logger_warning=self._logger_warning,
+        )
 
     def extract_subtitle_files(
         self,
