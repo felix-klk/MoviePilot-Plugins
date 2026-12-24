@@ -10,6 +10,39 @@ import pytest
 from test_subtitlemanualupload_cache import load_plugin_module, plugin_submodule
 
 
+@pytest.mark.parametrize("duplicate, recovered_size", [(False, 8), (False, 4), (True, 8)])
+def test_neo_v3_recovers_short_archive_reads_for_unique_names(tmp_path, duplicate, recovered_size):
+    neo, _, _ = load_plugin_module("plugins.v3", "NeoSubtitleMaster")
+    upload = plugin_submodule(neo, "upload.upload_session")
+    name = "nested/[S06E10].繁体&英文.srt"
+    member = upload.ArchiveMember(name, 5, 8)
+    other = upload.ArchiveMember(name if duplicate else "nested/S06E06.srt", 61, 8)
+    attempts = []
+
+    def recover(path, entry):
+        attempts.append((path, entry))
+        return b"a" * recovered_size
+
+    archive_path = tmp_path / "season.rar"
+    arguments = {
+        "subtitle_exts": {".srt"},
+        "hash_text": lambda value: value.split("|")[1],
+        "list_members": lambda *args: [member, other],
+        "read_member": lambda path, entry, tool: b"" if entry is member else b"subtitle",
+        "recover_member": recover,
+    }
+    if duplicate or recovered_size != member.size:
+        with pytest.raises(upload.SubtitleContentError):
+            upload.extract_command_archive_subtitle_files("season.rar", archive_path, tmp_path, "/usr/bin/unar", **arguments)
+        assert list(tmp_path.iterdir()) == []
+    else:
+        items = upload.extract_command_archive_subtitle_files(
+            "season.rar", archive_path, tmp_path, "/usr/bin/unar", **arguments
+        )
+        assert [Path(item["stored_path"]).read_bytes() for item in items] == [b"a" * 8, b"subtitle"]
+    assert attempts == ([] if duplicate else [(archive_path, member)])
+
+
 @pytest.mark.parametrize(("dialogue", "suffix"), [
     ("请告诉我你们准备什么时候出发", "chi"),
     ("우리 모두 지금 어디로 가야 하는지 알려 주세요", "kor"),

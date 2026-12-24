@@ -8,8 +8,10 @@ import re
 import shutil
 import subprocess
 import zipfile
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -397,6 +399,20 @@ apt-get install -y --no-install-recommends unar
             run_command=self.run_archive_command,
         )
 
+    def recover_archive_member(self, archive_path: Path, member: ArchiveMember) -> bytes:
+        binary_name = "7zz.exe" if os.name == "nt" else "7zz"
+        try:
+            bundled = Path(distribution("py7zz").locate_file(f"py7zz/bin/{binary_name}"))
+        except PackageNotFoundError:
+            bundled = None
+        tool = str(bundled) if bundled and is_executable_file(bundled) else shutil.which(binary_name)
+        if not tool:
+            raise SubtitleContentError(f"unar 解压大小不一致，未找到备用 7-Zip: {member.name}")
+        member_name = member.name.replace("\\", "/")
+        return self.run_archive_command([
+            tool, "x", "-so", "-y", "-spd", "-ssc", f"-i!{member_name}", "--", str(archive_path)
+        ])
+
     def _log_info(self, *args: Any, **kwargs: Any) -> None:
         if self._logger_info:
             self._logger_info(*args, **kwargs)
@@ -643,12 +659,14 @@ def extract_command_archive_subtitle_files(
     hash_text: HashText,
     list_members: Callable[[Path, str], List[ArchiveMember]],
     read_member: Callable[[Path, ArchiveMember, str], bytes],
+    recover_member: Optional[Callable[[Path, ArchiveMember], bytes]] = None,
     resource_limits: ArchiveResourceLimits = DEFAULT_ARCHIVE_RESOURCE_LIMITS,
 ) -> List[Dict[str, Any]]:
     prepared: List[Dict[str, Any]] = []
     subtitle_ext_set = set(subtitle_exts)
     guard = ArchiveResourceGuard(source_name, resource_limits)
     members = list_members(archive_path, tool_path)
+    name_counts = Counter(member.name.replace("\\", "/").casefold() for member in members)
     for member in members:
         guard.count_member(member.name)
         member_name = re.split(r"[\\/]", member.name)[-1]
@@ -660,6 +678,12 @@ def extract_command_archive_subtitle_files(
         if member.size is not None:
             guard.check_member_size(member_name, member.size)
         member_bytes = read_member(archive_path, member, tool_path)
+        # unar can exit successfully with truncated stdout. Only retry an unambiguous archive name.
+        if (
+            recover_member is not None and member.size is not None and len(member_bytes) < member.size
+            and name_counts[member.name.replace("\\", "/").casefold()] == 1
+        ):
+            member_bytes = recover_member(archive_path, member)
         validate_subtitle_content(member.name, member_bytes, expected_size=member.size)
         guard.accept_subtitle(member_name, len(member_bytes), raw_bytes=member_bytes)
         upload_id = hash_text(f"{source_name}|{member.index}|{member.name}|{len(member_bytes)}|{datetime.now().timestamp()}")
@@ -767,6 +791,7 @@ class ArchiveSubtitleExtractor:
             hash_text=self._hash_text,
             list_members=self._archive_dependency_service.list_rar_members,
             read_member=self._archive_dependency_service.read_rar_member,
+            recover_member=self._archive_dependency_service.recover_archive_member,
             resource_limits=resource_limits or self._resource_limits,
         )
 
