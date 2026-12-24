@@ -423,10 +423,11 @@ class AutoTransferSeasonCache:
                     "written": [written_by_target[target_id]],
                 }
             elif target_id in ai_by_target:
+                source = ai_by_target[target_id]
                 results[key] = {
                     **common,
                     "status": "ai_submitted",
-                    "fixed_subtitles": [ai_by_target[target_id]],
+                    "fixed_subtitles": [source] if source.get("timeline_fixed", True) else [],
                     "ai": season_result.get("ai_translate"),
                 }
             elif target_id in skipped_by_target:

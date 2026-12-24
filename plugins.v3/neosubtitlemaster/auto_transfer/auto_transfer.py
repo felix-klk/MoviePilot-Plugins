@@ -46,7 +46,7 @@ class AutoTransferCollaborators:
     extract_subtitle_files: Optional[Callable[..., List[Dict[str, Any]]]] = None
     write_operations_to_disk: Optional[Callable[..., Tuple[List[Dict[str, Any]], int, int]]] = None
     submit_autosub_for_entries: Optional[Callable[..., Dict[str, Any]]] = None
-    prepare_online_ai_subtitle_overrides: Optional[Callable[..., Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]] = None
+    prepare_online_ai_subtitle_overrides: Optional[Callable[..., Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]]] = None
     auto_media_for_entry: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None
     is_chinese_transfer_media: Optional[Callable[[Dict[str, Any]], Tuple[bool, str]]] = None
     normalize_online_download_name: Optional[Callable[..., str]] = None
@@ -775,6 +775,7 @@ class AutoTransferService:
 
     def process_transfer_auto_task_batch(self, tasks: List[Dict[str, Any]]) -> None:
         owner = self._owner
+        fix_timeline = owner._auto_transfer_fix_timeline
         pending = []
         for task in tasks:
             entry = task.get("entry") or {}
@@ -816,7 +817,7 @@ class AutoTransferService:
                     )
 
         entries = [
-            task["entry"] for task in pending
+            {**task["entry"], "_auto_transfer_fix_timeline": fix_timeline} for task in pending
             if isinstance(task.get("entry"), dict) and task.get("bilingual_retry_since") is None
         ]
         task_ids = [task["id"] for task in pending if task.get("id")]
@@ -845,7 +846,8 @@ class AutoTransferService:
             entry = task.get("entry") or {}
             if task.get("bilingual_retry_since") is not None:
                 result = self.auto_process_transfer_entry(
-                    entry, queue_rate_limited=True, task_ids=[task["id"]], blocked_providers=blocked_providers,
+                    {**entry, "_auto_transfer_fix_timeline": fix_timeline},
+                    queue_rate_limited=True, task_ids=[task["id"]], blocked_providers=blocked_providers,
                 )
             else:
                 result = results.get(self._auto_task_result_key(entry))

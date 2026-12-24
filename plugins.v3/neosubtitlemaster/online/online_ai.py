@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..api.online_api import download_online_results_to_uploads
 from .online_subtitle import CaptchaRequiredError
+from ..matching.subtitle_encoding import normalize_subtitle_encoding
 from ..matching.subtitle_language import auto_subtitle_sort_key, autosub_lang_from_suffix, is_chinese_language_suffix
 from ..matching.subtitle_formats import is_text_subtitle, pysubs2_format
 from ..timeline.timeline_vad import load_subtitle_file
@@ -147,7 +148,8 @@ class OnlineAiService:
         prepared_uploads: List[Dict[str, Any]],
         allow_risky_offset: bool = False,
         force_low_confidence: bool = False,
-    ) -> Tuple[Dict[str, Dict[str, str]], List[Dict[str, Any]]]:
+        fix_timeline: bool = True,
+    ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
         owner = self._owner
         targets = [owner._target_from_entry(item) for item in target_entries]
         ai_ready_uploads = self.ai_ready_prepared_uploads(session_dir=session_dir, prepared_uploads=prepared_uploads)
@@ -199,19 +201,33 @@ class OnlineAiService:
             raise self._http_exception(status_code=400, detail=f"没有为 {label} 匹配到可用于 AI 翻译的外语 SRT 字幕")
 
         operations = owner._subtitle_writer().build_write_operations(chosen_items, upload_map, target_entry_map)
-        fixed_dir = session_dir / "ai_timeline_fixed"
-        fixed_dir.mkdir(parents=True, exist_ok=True)
-        overrides: Dict[str, Dict[str, str]] = {}
+        source_dir = session_dir / ("ai_timeline_fixed" if fix_timeline else "ai_srt_utf8")
+        source_dir.mkdir(parents=True, exist_ok=True)
+        overrides: Dict[str, Dict[str, Any]] = {}
         fixed_results: List[Dict[str, Any]] = []
         for operation in operations:
+            source_path = source_dir / f"{operation['upload_info'].get('upload_id')}.srt"
+            video_path = str(operation["video_path"])
+            lang = autosub_lang_from_suffix(operation.get("language_suffix"))
+            overrides[video_path] = {
+                "subtitle_path": str(source_path),
+                "lang": lang,
+                "source_policy": "matched_external",
+                "source_name": operation["upload_info"].get("source_name") or source_path.name,
+                "timeline_fixed": fix_timeline,
+                "overwrite_policy": "new_variant",
+            }
+            if not fix_timeline:
+                normalize_subtitle_encoding(operation["source_path"], source_path)
+                continue
+
             owner._set_timeline_task(operation, status="pending", message="等待在线字幕智能调轴")
-            fixed_path = fixed_dir / f"{operation['upload_info'].get('upload_id')}.srt"
             try:
                 owner._set_timeline_task(operation, status="in_progress", message="在线字幕智能调轴处理中")
                 timeline_result = owner._run_timeline_fix(
                     video_path=operation["video_path"],
                     subtitle_path=operation["source_path"],
-                    output_path=fixed_path,
+                    output_path=source_path,
                     allow_risky_offset=allow_risky_offset,
                 )
             except Exception as exc:
@@ -251,22 +267,12 @@ class OnlineAiService:
                 message="在线字幕智能调轴完成" if timeline_result.applied else "在线字幕无需调轴",
                 timeline_result=timeline_result,
             )
-            video_path = str(operation["video_path"])
-            lang = autosub_lang_from_suffix(operation.get("language_suffix"))
-            overrides[video_path] = {
-                "subtitle_path": str(fixed_path),
-                "lang": lang,
-                "source_policy": "matched_external",
-                "source_name": operation["upload_info"].get("source_name") or fixed_path.name,
-                "timeline_fixed": True,
-                "overwrite_policy": "new_variant",
-            }
             fixed_results.append(
                 {
                     "target_id": operation["target_entry"].get("id"),
                     "target_label": owner._target_from_entry(operation["target_entry"]).get("label"),
                     "source_name": operation["upload_info"].get("source_name"),
-                    "subtitle_path": str(fixed_path),
+                    "subtitle_path": str(source_path),
                     "language_suffix": operation.get("language_suffix"),
                     "autosub_lang": lang,
                     "timeline": timeline_result.to_dict(),

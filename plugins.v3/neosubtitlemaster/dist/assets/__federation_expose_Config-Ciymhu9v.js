@@ -555,6 +555,7 @@ const localConfig = ref({
   traditional_to_simplified: false,
   emby_refresh_after_subtitle_write: false,
   auto_search_on_transfer: false,
+  auto_transfer_fix_timeline: true,
   auto_check_emby_subtitles: false,
   emby_library_servers: [],
   emby_query_libraries: null,
@@ -870,6 +871,7 @@ function normalizeConfig(input) {
     traditional_to_simplified: Boolean(input?.traditional_to_simplified),
     emby_refresh_after_subtitle_write: Boolean(input?.emby_refresh_after_subtitle_write),
     auto_search_on_transfer: Boolean(input?.auto_search_on_transfer),
+    auto_transfer_fix_timeline: input?.auto_transfer_fix_timeline !== false,
     auto_check_emby_subtitles: Boolean(input?.auto_check_emby_subtitles),
     emby_library_servers: [...new Set(embyServers.filter(name => typeof name === 'string' && name))],
     emby_query_libraries: embyLibraries,
@@ -973,7 +975,7 @@ return (_ctx, _cache) => {
         color: "transparent"
       }, {
         default: _withCtx(() => [
-          _cache[45] || (_cache[45] = _createElementVNode("div", {
+          _cache[46] || (_cache[46] = _createElementVNode("div", {
             class: "text-subtitle-1 ms-3 config-toolbar-title",
             title: "NEO字幕大师配置"
           }, "NEO字幕大师配置", -1)),
@@ -987,7 +989,7 @@ return (_ctx, _cache) => {
             color: "primary",
             class: "me-2"
           }, {
-            default: _withCtx(() => [...(_cache[44] || (_cache[44] = [
+            default: _withCtx(() => [...(_cache[45] || (_cache[45] = [
               _createTextVNode(" 使用教程 ", -1)
             ]))]),
             _: 1
@@ -1031,7 +1033,7 @@ return (_ctx, _cache) => {
                     text: configError.value
                   }, null, 8, ["text"]))
                 : _createCommentVNode("", true),
-              _cache[59] || (_cache[59] = _createElementVNode("div", { class: "config-section" }, [
+              _cache[60] || (_cache[60] = _createElementVNode("div", { class: "config-section" }, [
                 _createElementVNode("div", { class: "config-section-title" }, "基础设置")
               ], -1)),
               _createElementVNode("div", _hoisted_4, [
@@ -1079,8 +1081,16 @@ return (_ctx, _cache) => {
                   "hide-details": ""
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSwitch, {
+                  modelValue: localConfig.value.auto_transfer_fix_timeline,
+                  "onUpdate:modelValue": _cache[7] || (_cache[7] = $event => ((localConfig.value.auto_transfer_fix_timeline) = $event)),
+                  label: "自动入库时智能调轴",
+                  color: "info",
+                  hint: "关闭后按字幕原时间戳写入外挂或提交 AI 翻译。",
+                  "persistent-hint": ""
+                }, null, 8, ["modelValue"]),
+                _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.auto_check_emby_subtitles,
-                  "onUpdate:modelValue": _cache[7] || (_cache[7] = $event => ((localConfig.value.auto_check_emby_subtitles) = $event)),
+                  "onUpdate:modelValue": _cache[8] || (_cache[8] = $event => ((localConfig.value.auto_check_emby_subtitles) = $event)),
                   label: "自动下载前检查 Emby 字幕",
                   color: "info",
                   hint: "本地无法读取内嵌字幕时，查询 MoviePilot 已配置的 Emby。",
@@ -1090,7 +1100,7 @@ return (_ctx, _cache) => {
                   ? (_openBlock(), _createBlock(_component_VTextarea, {
                       key: 0,
                       modelValue: localConfig.value.emby_subtitle_path_mappings,
-                      "onUpdate:modelValue": _cache[8] || (_cache[8] = $event => ((localConfig.value.emby_subtitle_path_mappings) = $event)),
+                      "onUpdate:modelValue": _cache[9] || (_cache[9] = $event => ((localConfig.value.emby_subtitle_path_mappings) = $event)),
                       label: "Emby 路径映射",
                       placeholder: "/media => /mnt/media",
                       hint: "路径相同可留空。每行一组，左边填 MoviePilot 路径，右边填 Emby 路径。",
@@ -1120,7 +1130,7 @@ return (_ctx, _cache) => {
                   ? (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
                       _createVNode(_component_VSelect, {
                         modelValue: localConfig.value.emby_library_servers,
-                        "onUpdate:modelValue": _cache[9] || (_cache[9] = $event => ((localConfig.value.emby_library_servers) = $event)),
+                        "onUpdate:modelValue": _cache[10] || (_cache[10] = $event => ((localConfig.value.emby_library_servers) = $event)),
                         items: embyServers.value,
                         loading: embyLibrariesLoading.value && !embyServersLoaded.value,
                         label: "Emby 服务器",
@@ -1136,9 +1146,9 @@ return (_ctx, _cache) => {
                             key: 0,
                             loading: embyLibrariesLoading.value,
                             variant: "tonal",
-                            onClick: _cache[10] || (_cache[10] = $event => (readEmbyLibraries()))
+                            onClick: _cache[11] || (_cache[11] = $event => (readEmbyLibraries()))
                           }, {
-                            default: _withCtx(() => [...(_cache[46] || (_cache[46] = [
+                            default: _withCtx(() => [...(_cache[47] || (_cache[47] = [
                               _createTextVNode("读取服务器列表", -1)
                             ]))]),
                             _: 1
@@ -1148,9 +1158,9 @@ return (_ctx, _cache) => {
                             disabled: !localConfig.value.emby_library_servers.length,
                             loading: embyLibrariesLoading.value,
                             variant: "tonal",
-                            onClick: _cache[11] || (_cache[11] = $event => (readEmbyLibraries(localConfig.value.emby_library_servers)))
+                            onClick: _cache[12] || (_cache[12] = $event => (readEmbyLibraries(localConfig.value.emby_library_servers)))
                           }, {
-                            default: _withCtx(() => [...(_cache[47] || (_cache[47] = [
+                            default: _withCtx(() => [...(_cache[48] || (_cache[48] = [
                               _createTextVNode("读取所选服务器的媒体库", -1)
                             ]))]),
                             _: 1
@@ -1166,7 +1176,7 @@ return (_ctx, _cache) => {
                         : _createCommentVNode("", true),
                       _createVNode(_component_VSelect, {
                         modelValue: embySelectedKeys.value,
-                        "onUpdate:modelValue": _cache[12] || (_cache[12] = $event => ((embySelectedKeys).value = $event)),
+                        "onUpdate:modelValue": _cache[13] || (_cache[13] = $event => ((embySelectedKeys).value = $event)),
                         items: embyLibraryItems.value,
                         label: "参与查询的媒体库",
                         hint: embySelectedKeys.value.length ? '未选媒体库的服务器会被跳过。' : '未选择媒体库，字幕检查仅使用本地信息。',
@@ -1184,14 +1194,14 @@ return (_ctx, _cache) => {
                   : _createCommentVNode("", true),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.auto_skip_chinese_media_on_transfer,
-                  "onUpdate:modelValue": _cache[13] || (_cache[13] = $event => ((localConfig.value.auto_skip_chinese_media_on_transfer) = $event)),
+                  "onUpdate:modelValue": _cache[14] || (_cache[14] = $event => ((localConfig.value.auto_skip_chinese_media_on_transfer) = $event)),
                   label: "入库自动处理跳过中文资源",
                   color: "success",
                   "hide-details": ""
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.trust_transfer_history_paths,
-                  "onUpdate:modelValue": _cache[14] || (_cache[14] = $event => ((localConfig.value.trust_transfer_history_paths) = $event)),
+                  "onUpdate:modelValue": _cache[15] || (_cache[15] = $event => ((localConfig.value.trust_transfer_history_paths) = $event)),
                   label: "信任整理历史路径",
                   color: "warning",
                   hint: "CD2、网盘挂载、SMB 等慢路径可开启，刷新资源清单时不逐条访问文件。",
@@ -1199,7 +1209,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.manual_strm_enabled,
-                  "onUpdate:modelValue": _cache[15] || (_cache[15] = $event => ((localConfig.value.manual_strm_enabled) = $event)),
+                  "onUpdate:modelValue": _cache[16] || (_cache[16] = $event => ((localConfig.value.manual_strm_enabled) = $event)),
                   label: "监控本地整理目录",
                   color: "info",
                   hint: "递归监控视频、STRM、NFO 和同目录字幕。开启时建立基线。",
@@ -1209,7 +1219,7 @@ return (_ctx, _cache) => {
                   ? (_openBlock(), _createBlock(_component_VTextarea, {
                       key: 3,
                       modelValue: localConfig.value.manual_strm_paths,
-                      "onUpdate:modelValue": _cache[16] || (_cache[16] = $event => ((localConfig.value.manual_strm_paths) = $event)),
+                      "onUpdate:modelValue": _cache[17] || (_cache[17] = $event => ((localConfig.value.manual_strm_paths) = $event)),
                       label: "本地整理目录",
                       placeholder: manualStrmPathPlaceholder,
                       rows: "3",
@@ -1225,7 +1235,7 @@ return (_ctx, _cache) => {
                   ? (_openBlock(), _createBlock(_component_VSwitch, {
                       key: 4,
                       modelValue: localConfig.value.auto_search_on_manual_strm,
-                      "onUpdate:modelValue": _cache[17] || (_cache[17] = $event => ((localConfig.value.auto_search_on_manual_strm) = $event)),
+                      "onUpdate:modelValue": _cache[18] || (_cache[18] = $event => ((localConfig.value.auto_search_on_manual_strm) = $event)),
                       label: "缺字幕时自动补搜",
                       color: "success",
                       hint: "视频稳定后或对应外挂移除时，按当前语言设置检查并补搜。",
@@ -1239,12 +1249,12 @@ return (_ctx, _cache) => {
                         loading: directoryScanLoading.value,
                         onClick: scanLocalDirectories
                       }, {
-                        default: _withCtx(() => [...(_cache[48] || (_cache[48] = [
+                        default: _withCtx(() => [...(_cache[49] || (_cache[49] = [
                           _createTextVNode(" 检查已有视频 ", -1)
                         ]))]),
                         _: 1
                       }, 8, ["loading"]),
-                      _cache[49] || (_cache[49] = _createElementVNode("p", { class: "text-caption mt-2" }, "使用已保存的目录和语言设置。目录离线时，恢复后继续。", -1)),
+                      _cache[50] || (_cache[50] = _createElementVNode("p", { class: "text-caption mt-2" }, "使用已保存的目录和语言设置。目录离线时，恢复后继续。", -1)),
                       (directoryScanNotice.value)
                         ? (_openBlock(), _createBlock(_component_VAlert, {
                             key: 0,
@@ -1276,7 +1286,7 @@ return (_ctx, _cache) => {
                   : _createCommentVNode("", true),
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.auto_transfer_subtitle_strategy,
-                  "onUpdate:modelValue": _cache[18] || (_cache[18] = $event => ((localConfig.value.auto_transfer_subtitle_strategy) = $event)),
+                  "onUpdate:modelValue": _cache[19] || (_cache[19] = $event => ((localConfig.value.auto_transfer_subtitle_strategy) = $event)),
                   items: autoStrategyItems,
                   label: "入库后字幕处理策略",
                   variant: "outlined",
@@ -1285,7 +1295,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.auto_multi_subtitle_mode,
-                  "onUpdate:modelValue": _cache[19] || (_cache[19] = $event => ((localConfig.value.auto_multi_subtitle_mode) = $event)),
+                  "onUpdate:modelValue": _cache[20] || (_cache[20] = $event => ((localConfig.value.auto_multi_subtitle_mode) = $event)),
                   items: autoMultiSubtitleModes,
                   label: "自动多字幕处理",
                   variant: "outlined",
@@ -1294,7 +1304,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.auto_subtitle_language_priority,
-                  "onUpdate:modelValue": _cache[20] || (_cache[20] = $event => ((localConfig.value.auto_subtitle_language_priority) = $event)),
+                  "onUpdate:modelValue": _cache[21] || (_cache[21] = $event => ((localConfig.value.auto_subtitle_language_priority) = $event)),
                   items: autoLanguageItems,
                   label: "语言优先级",
                   variant: "outlined",
@@ -1308,7 +1318,7 @@ return (_ctx, _cache) => {
                   ? (_openBlock(), _createElementBlock("details", _hoisted_6, [
                       _createElementVNode("summary", null, [
                         _createElementVNode("span", _hoisted_7, [
-                          _cache[50] || (_cache[50] = _createElementVNode("span", null, "调整语言顺序", -1)),
+                          _cache[51] || (_cache[51] = _createElementVNode("span", null, "调整语言顺序", -1)),
                           _createElementVNode("span", _hoisted_8, _toDisplayString(localConfig.value.auto_subtitle_language_priority.length) + " 项已选，序号 1 优先 ", 1)
                         ]),
                         _createVNode(_component_v_icon, {
@@ -1359,7 +1369,7 @@ return (_ctx, _cache) => {
                   : _createCommentVNode("", true),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.auto_subtitle_language_strict,
-                  "onUpdate:modelValue": _cache[21] || (_cache[21] = $event => ((localConfig.value.auto_subtitle_language_strict) = $event)),
+                  "onUpdate:modelValue": _cache[22] || (_cache[22] = $event => ((localConfig.value.auto_subtitle_language_strict) = $event)),
                   label: "仅接受所选语言",
                   color: "info",
                   hint: "未选择双语时，开启此项才限制为所选语言；无匹配不回退或提交 AI 翻译。双语要求始终生效。",
@@ -1367,7 +1377,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.auto_subtitle_format_priority,
-                  "onUpdate:modelValue": _cache[22] || (_cache[22] = $event => ((localConfig.value.auto_subtitle_format_priority) = $event)),
+                  "onUpdate:modelValue": _cache[23] || (_cache[23] = $event => ((localConfig.value.auto_subtitle_format_priority) = $event)),
                   items: autoFormatItems,
                   label: "格式优先级",
                   variant: "outlined",
@@ -1379,14 +1389,14 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.auto_ass_to_srt_for_ai,
-                  "onUpdate:modelValue": _cache[23] || (_cache[23] = $event => ((localConfig.value.auto_ass_to_srt_for_ai) = $event)),
+                  "onUpdate:modelValue": _cache[24] || (_cache[24] = $event => ((localConfig.value.auto_ass_to_srt_for_ai) = $event)),
                   label: "英文 ASS 转临时 SRT 后提交 AI",
                   color: "info",
                   "hide-details": ""
                 }, null, 8, ["modelValue"])
               ]),
               _createVNode(_component_VDivider, { class: "my-5" }),
-              _cache[60] || (_cache[60] = _createElementVNode("div", { class: "config-section" }, [
+              _cache[61] || (_cache[61] = _createElementVNode("div", { class: "config-section" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "config-section-title" }, "在线字幕搜索"),
                   _createElementVNode("p", null, "先选择启用的字幕源，再填写对应平台的设置。站点暂时不可用时，可在搜索页手动跳转。")
@@ -1396,7 +1406,7 @@ return (_ctx, _cache) => {
                 _createElementVNode("div", _hoisted_15, [
                   _createVNode(_component_VSelect, {
                     modelValue: localConfig.value.online_providers,
-                    "onUpdate:modelValue": _cache[24] || (_cache[24] = $event => ((localConfig.value.online_providers) = $event)),
+                    "onUpdate:modelValue": _cache[25] || (_cache[25] = $event => ((localConfig.value.online_providers) = $event)),
                     items: _unref(onlineProviderItems),
                     label: "启用字幕源",
                     variant: "outlined",
@@ -1407,7 +1417,7 @@ return (_ctx, _cache) => {
                   }, null, 8, ["modelValue", "items"]),
                   _createVNode(_component_VSelect, {
                     modelValue: localConfig.value.online_use_proxy,
-                    "onUpdate:modelValue": _cache[25] || (_cache[25] = $event => ((localConfig.value.online_use_proxy) = $event)),
+                    "onUpdate:modelValue": _cache[26] || (_cache[26] = $event => ((localConfig.value.online_use_proxy) = $event)),
                     items: [
                   { title: '不使用系统代理', value: false },
                   { title: '使用 MoviePilot 系统代理', value: true },
@@ -1418,9 +1428,9 @@ return (_ctx, _cache) => {
                     "hide-details": ""
                   }, null, 8, ["modelValue"])
                 ]),
-                _cache[58] || (_cache[58] = _createElementVNode("p", { class: "provider-note online-source-help" }, "填写密钥后，仍需在上方“启用字幕源”中勾选对应平台，并保存设置。", -1)),
+                _cache[59] || (_cache[59] = _createElementVNode("p", { class: "provider-note online-source-help" }, "填写密钥后，仍需在上方“启用字幕源”中勾选对应平台，并保存设置。", -1)),
                 _createElementVNode("section", _hoisted_16, [
-                  _cache[51] || (_cache[51] = _createElementVNode("div", { class: "provider-heading" }, [
+                  _cache[52] || (_cache[52] = _createElementVNode("div", { class: "provider-heading" }, [
                     _createElementVNode("h3", { id: "provider-subhd-title" }, "SubHD"),
                     _createElementVNode("p", null, "无需 API Key")
                   ], -1)),
@@ -1428,7 +1438,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_18, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.subhd_url,
-                        "onUpdate:modelValue": _cache[26] || (_cache[26] = $event => ((localConfig.value.subhd_url) = $event)),
+                        "onUpdate:modelValue": _cache[27] || (_cache[27] = $event => ((localConfig.value.subhd_url) = $event)),
                         label: "SubHD 站点地址",
                         placeholder: "https://subhd.tv",
                         variant: "outlined",
@@ -1437,7 +1447,7 @@ return (_ctx, _cache) => {
                       }, null, 8, ["modelValue"]),
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.subhd_bypass_url,
-                        "onUpdate:modelValue": _cache[27] || (_cache[27] = $event => ((localConfig.value.subhd_bypass_url) = $event)),
+                        "onUpdate:modelValue": _cache[28] || (_cache[28] = $event => ((localConfig.value.subhd_bypass_url) = $event)),
                         label: "SubHD CF 服务地址",
                         placeholder: "http://NAS地址:18089",
                         hint: "填写后 SubHD 通过此服务自身网络访问，不继承 MP 系统代理。Turnstile 下载验证需要服务支持 /turnstile；留空直接访问。",
@@ -1449,7 +1459,7 @@ return (_ctx, _cache) => {
                   ])
                 ]),
                 _createElementVNode("section", _hoisted_19, [
-                  _cache[52] || (_cache[52] = _createElementVNode("div", { class: "provider-heading" }, [
+                  _cache[53] || (_cache[53] = _createElementVNode("div", { class: "provider-heading" }, [
                     _createElementVNode("h3", { id: "provider-subtitlecat-title" }, "SubtitleCat"),
                     _createElementVNode("p", null, "无需 API Key")
                   ], -1)),
@@ -1457,7 +1467,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_21, [
                       _createVNode(_component_VSwitch, {
                         modelValue: localConfig.value.subtitlecat_include_translations,
-                        "onUpdate:modelValue": _cache[28] || (_cache[28] = $event => ((localConfig.value.subtitlecat_include_translations) = $event)),
+                        "onUpdate:modelValue": _cache[29] || (_cache[29] = $event => ((localConfig.value.subtitlecat_include_translations) = $event)),
                         label: "接受已有中文站点翻译",
                         hint: "默认只搜索原字幕；开启后另列站点翻译，不会发起在线翻译任务。",
                         "persistent-hint": "",
@@ -1467,7 +1477,7 @@ return (_ctx, _cache) => {
                   ])
                 ]),
                 _createElementVNode("section", _hoisted_22, [
-                  _cache[54] || (_cache[54] = _createElementVNode("div", { class: "provider-heading" }, [
+                  _cache[55] || (_cache[55] = _createElementVNode("div", { class: "provider-heading" }, [
                     _createElementVNode("h3", { id: "provider-subdl-title" }, "SubDL"),
                     _createElementVNode("p", null, "需要 API Key")
                   ], -1)),
@@ -1475,7 +1485,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_24, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.subdl_api_key,
-                        "onUpdate:modelValue": _cache[29] || (_cache[29] = $event => ((localConfig.value.subdl_api_key) = $event)),
+                        "onUpdate:modelValue": _cache[30] || (_cache[30] = $event => ((localConfig.value.subdl_api_key) = $event)),
                         label: "SubDL API Key",
                         placeholder: "粘贴从 SubDL 账户获取的密钥",
                         type: "password",
@@ -1485,7 +1495,7 @@ return (_ctx, _cache) => {
                         "hide-details": ""
                       }, null, 8, ["modelValue"])
                     ]),
-                    _cache[53] || (_cache[53] = _createElementVNode("p", { class: "provider-note" }, [
+                    _cache[54] || (_cache[54] = _createElementVNode("p", { class: "provider-note" }, [
                       _createElementVNode("a", {
                         href: "https://subdl.com/panel/api",
                         target: "_blank",
@@ -1497,7 +1507,7 @@ return (_ctx, _cache) => {
                   ])
                 ]),
                 _createElementVNode("section", _hoisted_25, [
-                  _cache[55] || (_cache[55] = _createElementVNode("div", { class: "provider-heading" }, [
+                  _cache[56] || (_cache[56] = _createElementVNode("div", { class: "provider-heading" }, [
                     _createElementVNode("h3", { id: "provider-assrt-title" }, "射手网（伪） / ASSRT"),
                     _createElementVNode("p", null, "需要 API Key")
                   ], -1)),
@@ -1505,7 +1515,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_27, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.assrt_api_key,
-                        "onUpdate:modelValue": _cache[30] || (_cache[30] = $event => ((localConfig.value.assrt_api_key) = $event)),
+                        "onUpdate:modelValue": _cache[31] || (_cache[31] = $event => ((localConfig.value.assrt_api_key) = $event)),
                         label: "射手网(伪) API Key",
                         placeholder: "未填写时默认不启用伪射手自动搜索",
                         variant: "outlined",
@@ -1518,7 +1528,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_28, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.assrt_api_url,
-                        "onUpdate:modelValue": _cache[31] || (_cache[31] = $event => ((localConfig.value.assrt_api_url) = $event)),
+                        "onUpdate:modelValue": _cache[32] || (_cache[32] = $event => ((localConfig.value.assrt_api_url) = $event)),
                         label: "射手网(伪) API 地址",
                         placeholder: "https://api.assrt.net",
                         variant: "outlined",
@@ -1527,7 +1537,7 @@ return (_ctx, _cache) => {
                       }, null, 8, ["modelValue"]),
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.assrt_url,
-                        "onUpdate:modelValue": _cache[32] || (_cache[32] = $event => ((localConfig.value.assrt_url) = $event)),
+                        "onUpdate:modelValue": _cache[33] || (_cache[33] = $event => ((localConfig.value.assrt_url) = $event)),
                         label: "射手网(伪) 手动搜索地址",
                         placeholder: "https://2.assrt.net",
                         variant: "outlined",
@@ -1538,7 +1548,7 @@ return (_ctx, _cache) => {
                   ])
                 ]),
                 _createElementVNode("section", _hoisted_29, [
-                  _cache[57] || (_cache[57] = _createElementVNode("div", { class: "provider-heading" }, [
+                  _cache[58] || (_cache[58] = _createElementVNode("div", { class: "provider-heading" }, [
                     _createElementVNode("h3", { id: "provider-opensubtitles-title" }, "OpenSubtitles"),
                     _createElementVNode("p", null, "搜索需要 API Key；下载需账号")
                   ], -1)),
@@ -1546,7 +1556,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_31, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.opensubtitles_api_key,
-                        "onUpdate:modelValue": _cache[33] || (_cache[33] = $event => ((localConfig.value.opensubtitles_api_key) = $event)),
+                        "onUpdate:modelValue": _cache[34] || (_cache[34] = $event => ((localConfig.value.opensubtitles_api_key) = $event)),
                         label: "OpenSubtitles API Key",
                         placeholder: "用于搜索多语言字幕",
                         variant: "outlined",
@@ -1559,7 +1569,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_32, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.opensubtitles_username,
-                        "onUpdate:modelValue": _cache[34] || (_cache[34] = $event => ((localConfig.value.opensubtitles_username) = $event)),
+                        "onUpdate:modelValue": _cache[35] || (_cache[35] = $event => ((localConfig.value.opensubtitles_username) = $event)),
                         label: "OpenSubtitles 用户名（可选）",
                         placeholder: "下载时用于后台登录换取 token",
                         variant: "outlined",
@@ -1571,7 +1581,7 @@ return (_ctx, _cache) => {
                       }, null, 8, ["modelValue", "error", "error-messages"]),
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.opensubtitles_password,
-                        "onUpdate:modelValue": _cache[35] || (_cache[35] = $event => ((localConfig.value.opensubtitles_password) = $event)),
+                        "onUpdate:modelValue": _cache[36] || (_cache[36] = $event => ((localConfig.value.opensubtitles_password) = $event)),
                         label: "OpenSubtitles 密码（可选）",
                         placeholder: "下载时用于后台登录换取 token",
                         variant: "outlined",
@@ -1584,7 +1594,7 @@ return (_ctx, _cache) => {
                     _createElementVNode("div", _hoisted_33, [
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.opensubtitles_api_url,
-                        "onUpdate:modelValue": _cache[36] || (_cache[36] = $event => ((localConfig.value.opensubtitles_api_url) = $event)),
+                        "onUpdate:modelValue": _cache[37] || (_cache[37] = $event => ((localConfig.value.opensubtitles_api_url) = $event)),
                         label: "OpenSubtitles API 地址",
                         placeholder: "https://api.opensubtitles.com/api/v1",
                         variant: "outlined",
@@ -1593,7 +1603,7 @@ return (_ctx, _cache) => {
                       }, null, 8, ["modelValue"]),
                       _createVNode(_component_VTextField, {
                         modelValue: localConfig.value.opensubtitles_url,
-                        "onUpdate:modelValue": _cache[37] || (_cache[37] = $event => ((localConfig.value.opensubtitles_url) = $event)),
+                        "onUpdate:modelValue": _cache[38] || (_cache[38] = $event => ((localConfig.value.opensubtitles_url) = $event)),
                         label: "OpenSubtitles 手动搜索地址",
                         placeholder: "https://www.opensubtitles.com",
                         variant: "outlined",
@@ -1601,12 +1611,12 @@ return (_ctx, _cache) => {
                         "hide-details": ""
                       }, null, 8, ["modelValue"])
                     ]),
-                    _cache[56] || (_cache[56] = _createElementVNode("p", { class: "provider-note" }, "下载时使用用户名和密码登录。下载后的英文字幕，可提交给 AI 字幕生成翻译。", -1))
+                    _cache[57] || (_cache[57] = _createElementVNode("p", { class: "provider-note" }, "下载时使用用户名和密码登录。下载后的英文字幕，可提交给 AI 字幕生成翻译。", -1))
                   ])
                 ])
               ]),
               _createVNode(_component_VDivider, { class: "my-5" }),
-              _cache[61] || (_cache[61] = _createElementVNode("div", { class: "config-section" }, [
+              _cache[62] || (_cache[62] = _createElementVNode("div", { class: "config-section" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "config-section-title" }, "智能调轴"),
                   _createElementVNode("p", null, "控制写入前可接受的全局偏移范围；超过 120 秒通常意味着错集、错版本或整季包映射错误。")
@@ -1615,7 +1625,7 @@ return (_ctx, _cache) => {
               _createElementVNode("div", _hoisted_34, [
                 _createVNode(_component_VTextField, {
                   modelValue: localConfig.value.timeline_max_offset_seconds,
-                  "onUpdate:modelValue": _cache[38] || (_cache[38] = $event => ((localConfig.value.timeline_max_offset_seconds) = $event)),
+                  "onUpdate:modelValue": _cache[39] || (_cache[39] = $event => ((localConfig.value.timeline_max_offset_seconds) = $event)),
                   modelModifiers: { number: true },
                   label: "智能调轴最大偏移秒数",
                   type: "number",
@@ -1629,7 +1639,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VTextField, {
                   modelValue: localConfig.value.timeline_min_offset_seconds,
-                  "onUpdate:modelValue": _cache[39] || (_cache[39] = $event => ((localConfig.value.timeline_min_offset_seconds) = $event)),
+                  "onUpdate:modelValue": _cache[40] || (_cache[40] = $event => ((localConfig.value.timeline_min_offset_seconds) = $event)),
                   modelModifiers: { number: true },
                   label: "最小应用阈值",
                   type: "number",
@@ -1643,7 +1653,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.timeline_vad_mode,
-                  "onUpdate:modelValue": _cache[40] || (_cache[40] = $event => ((localConfig.value.timeline_vad_mode) = $event)),
+                  "onUpdate:modelValue": _cache[41] || (_cache[41] = $event => ((localConfig.value.timeline_vad_mode) = $event)),
                   items: timelineVadItems,
                   label: "音频 VAD 模式",
                   variant: "outlined",
@@ -1652,7 +1662,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VSwitch, {
                   modelValue: localConfig.value.timeline_allow_risky_offset,
-                  "onUpdate:modelValue": _cache[41] || (_cache[41] = $event => ((localConfig.value.timeline_allow_risky_offset) = $event)),
+                  "onUpdate:modelValue": _cache[42] || (_cache[42] = $event => ((localConfig.value.timeline_allow_risky_offset) = $event)),
                   label: "全局允许高风险偏移",
                   color: "warning",
                   hint: "不建议开启。开启后后端会允许 120 秒以上结果；手动操作仍会显示风险确认。",
@@ -1660,7 +1670,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"])
               ]),
               _createVNode(_component_VDivider, { class: "my-5" }),
-              _cache[62] || (_cache[62] = _createElementVNode("div", { class: "config-section" }, [
+              _cache[63] || (_cache[63] = _createElementVNode("div", { class: "config-section" }, [
                 _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "config-section-title" }, "RAR / 7Z 解压器"),
                   _createElementVNode("p", null, [
@@ -1673,7 +1683,7 @@ return (_ctx, _cache) => {
               _createElementVNode("div", _hoisted_35, [
                 _createVNode(_component_VSelect, {
                   modelValue: localConfig.value.rar_dependency_mode,
-                  "onUpdate:modelValue": _cache[42] || (_cache[42] = $event => ((localConfig.value.rar_dependency_mode) = $event)),
+                  "onUpdate:modelValue": _cache[43] || (_cache[43] = $event => ((localConfig.value.rar_dependency_mode) = $event)),
                   items: rarDependencyModes,
                   label: "压缩包解压器处理方式",
                   variant: "outlined",
@@ -1682,7 +1692,7 @@ return (_ctx, _cache) => {
                 }, null, 8, ["modelValue"]),
                 _createVNode(_component_VTextField, {
                   modelValue: localConfig.value.rar_tool_path,
-                  "onUpdate:modelValue": _cache[43] || (_cache[43] = $event => ((localConfig.value.rar_tool_path) = $event)),
+                  "onUpdate:modelValue": _cache[44] || (_cache[44] = $event => ((localConfig.value.rar_tool_path) = $event)),
                   label: "容器内映射路径",
                   placeholder: "/usr/bin/unar",
                   variant: "outlined",
@@ -1708,6 +1718,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-b063254f"]]);
+const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-219c1f0e"]]);
 
 export { buildOutputName as A, rarDependencyModeLabel as B, _export_sfc as _, onlineLanguageItems as a, onlineProviderItems as b, onlineResultKey as c, defaultOnlineProviderIds as d, Config as default, isForeignOnlineResult as e, providerPriority as f, onlineResultLanguagePriority as g, onlineResultIdentityPriority as h, isOnlineResultDownloadable as i, errorMessage as j, createNeoSubtitleMasterApi as k, formatBytes as l, compactTargetName as m, historyMediaStat as n, onlineResultLanguageFilterCategory as o, providerName as p, formatMediaType as q, mediaLabel as r, seasonLabel as s, timelineMetaItems as t, unwrapResponse as u, timelineResultText as v, mediaStat as w, onlineResultMeta as x, providerProgressText as y, providerProgressColor as z };

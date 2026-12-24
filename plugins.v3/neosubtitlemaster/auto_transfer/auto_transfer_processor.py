@@ -176,7 +176,11 @@ class AutoTransferProcessor:
                         ai_submit = write_result.get("ai_translate") or {}
                         ai_result = {
                             "status": "ai_submitted" if ai_submit.get("added") else "skipped",
-                            "reason": "自动入库外语字幕已智能调轴后提交 AI 翻译",
+                            "reason": (
+                                "自动入库外语字幕已智能调轴后提交 AI 翻译"
+                                if write_result.get("fixed_subtitles")
+                                else "自动入库外语字幕已跳过智能调轴并提交 AI 翻译"
+                            ),
                             "target": target.get("label"),
                             "ai": {
                                 "added": len(ai_submit.get("added") or []),
@@ -362,13 +366,14 @@ class AutoTransferProcessor:
             task_ids=task_ids,
             blocked_providers=blocked_providers,
         )
+        subtitle_processed = search_result.get("status") in {"written", "ai_submitted"}
         verification = blocked_providers.get("subhd")
         if prior_write_conflict and (search_result.get("needs_online_retry") or verification) and not (
-            search_result.get("status") == "written" or search_result.get("existing_subtitle")
+            subtitle_processed or search_result.get("existing_subtitle")
         ):
             return {**base, "status": "skipped", "reason": prior_write_conflict, "write_conflict": True}
         waiting_result = None
-        if verification and search_result.get("status") != "written" and not (
+        if verification and not subtitle_processed and not (
             search_result.get("existing_subtitle") or search_result.get("write_conflict")
         ):
             waiting_result = {
@@ -378,7 +383,7 @@ class AutoTransferProcessor:
                 "verification_url": verification.page_url,
                 "verification_candidate_id": verification.candidate_id,
             }
-        if (required is not None or strategy == "online_source_only" or search_result.get("status") == "written"
+        if (required is not None or strategy == "online_source_only" or subtitle_processed
                 or search_result.get("existing_subtitle") or search_result.get("write_conflict")):
             return {**base, **(waiting_result or search_result)}
 

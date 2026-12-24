@@ -3974,6 +3974,131 @@ def durable_auto_transfer_queue(tmp_path, request):
 
 
 @pytest.mark.parametrize("durable_auto_transfer_queue", [("plugins.v3", "NeoSubtitleMaster")], indirect=True)
+@pytest.mark.parametrize("scope", ["episode", "season"])
+@pytest.mark.parametrize("foreign", [False, True], ids=["sidecar", "ai"])
+@pytest.mark.parametrize("configured", [None, False], ids=["default-on", "off"])
+def test_neo_v3_auto_transfer_timeline_switch(
+    tmp_path, durable_auto_transfer_queue, monkeypatch, scope, foreign, configured,
+):
+    new_queue, _, _, runtime = durable_auto_transfer_queue
+    plugin, service, _ = new_queue()
+    module = sys.modules[type(plugin).__module__]
+    config = {} if configured is None else {"auto_transfer_fix_timeline": configured}
+    normalized = module.normalize_plugin_config(
+        config,
+        subtitle_exts=plugin._subtitle_exts,
+        default_auto_language_priority=plugin._default_auto_language_priority,
+        default_auto_format_priority=plugin._default_auto_format_priority,
+        available_provider_ids=plugin._available_online_provider_ids,
+        default_provider_ids=plugin._default_online_provider_ids,
+    )
+    runtime.apply_runtime_config(plugin, normalized)
+    enabled = configured is not False
+    assert plugin.get_form()[1]["auto_transfer_fix_timeline"] is True
+    assert runtime.build_save_config_payload(plugin)["auto_transfer_fix_timeline"] is enabled
+
+    plugin._auto_skip_chinese_media_on_transfer = False
+    plugin._auto_subtitle_language_priority = ["eng"] if foreign else ["chi&eng"]
+    plugin._auto_transfer_queue_debounce_seconds = 0
+    plugin._emby_refresh_after_subtitle_write = True
+    entries = [
+        make_auto_entry(
+            tmp_path, filename=f"Show.S01E{episode:02d}.mkv", id=f"ep{episode}",
+            media_key="show-key", media_type="tv", title="Show", season=1, episode=episode,
+        )
+        for episode in range(1, 3 if scope == "season" else 2)
+    ]
+    original_time = "00:00:01,000 --> 00:00:04,000"
+    adjusted_time = "00:00:03,000 --> 00:00:06,000"
+    dialogue = [
+        "We will meet at the station in an hour.",
+        "Please tell them to bring their bags with them.",
+        "They have been waiting for you since this morning.",
+    ]
+    if not foreign:
+        chinese = ["我们一个小时后在车站见面。", "请告诉他们记得带上行李。", "他们从今天早上就在等你。"]
+        dialogue = [f"{translation}\n{line}" for translation, line in zip(chinese, dialogue)]
+    subtitle_text = "\n\n".join(
+        f"{index}\n{original_time}\n{line}" for index, line in enumerate(dialogue, 1)
+    ) + "\n"
+    suffix = "eng" if foreign else "chi&eng"
+    archive_data = io.BytesIO()
+    with zipfile.ZipFile(archive_data, "w") as archive:
+        for entry in entries:
+            archive.writestr(f'{entry["basename"]}.{suffix}.srt', subtitle_text.encode("utf-16"))
+
+    searches, fixes, refreshed, submissions = [], [], [], {}
+
+    def search(*, scope, **kwargs):
+        searches.append(scope)
+        if scope == "season" and len(entries) == 1:
+            return {"results": []}
+        # A settings save during search must only change the next queue batch.
+        plugin._auto_transfer_fix_timeline = not enabled
+        title = "Show S01" if scope == "season" else "Show S01E01"
+        return {"results": [{
+            "provider": "assrt", "result_id": "test-pack", "title": f"{title} {suffix}",
+            "score": 100, "language_category": "english" if foreign else "chinese",
+        }]}
+
+    def download(selected):
+        return [{"source_name": "Show.zip", "content": archive_data.getvalue(), "result": selected[0]}]
+
+    def fix(*, video_path, subtitle_path, output_path, **kwargs):
+        fixes.append(video_path.name)
+        contents = subtitle_path.read_text(encoding="utf-16" if foreign else "utf-8")
+        output_path.write_text(contents.replace(original_time, adjusted_time), encoding="utf-8")
+        return module.TimelineFixResult(True, True, "aligned", "subtitle", 2.0, 1.0, 1.0, "high")
+
+    def submit(paths, *, subtitle_overrides, **kwargs):
+        for path in paths:
+            source = subtitle_overrides[path]
+            submissions[path] = (source["timeline_fixed"], Path(source["subtitle_path"]).read_text(encoding="utf-8"))
+        return {"added": [{"path": path} for path in paths]}
+
+    monkeypatch.setattr(service, "_online_service", lambda: types.SimpleNamespace(search=search, download=download))
+    monkeypatch.setattr(service, "_wait_online_rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(plugin, "_apply_tmdb_detail", lambda *args: None)
+    monkeypatch.setattr(plugin, "_update_auto_transfer_task", service.update_auto_transfer_task)
+    monkeypatch.setattr(plugin, "_run_timeline_fix", fix)
+    monkeypatch.setattr(plugin, "_autosub_plugin", lambda: (types.SimpleNamespace(submit_tasks=submit), ""))
+    refresh = types.SimpleNamespace(refresh_for_videos=lambda targets, **kwargs: refreshed.extend(entry["id"] for entry in targets))
+    monkeypatch.setattr(plugin.services, "emby_refresh", lambda: refresh)
+
+    assert service.enqueue_transfer_auto_entries(entries) == (len(entries), 0)
+    batch, _ = service.claim_next_auto_transfer_batch()
+    assert len(batch) == len(entries)
+    service.process_transfer_auto_task_batch(batch)
+    snapshot = service.auto_transfer_queue_snapshot()
+    assert snapshot["summary"]["completed"] == len(entries), [task["message"] for task in snapshot["tasks"]]
+    assert searches == (["season"] if scope == "season" else ["season", "auto"])
+    assert fixes == ([entry["filename"] for entry in entries] if enabled else [])
+
+    expected_time = adjusted_time if enabled else original_time
+    if foreign:
+        assert not list(tmp_path.glob("*.srt"))
+        assert set(submissions) == {entry["path"] for entry in entries}
+        assert all(fixed is enabled and expected_time in text for fixed, text in submissions.values())
+        return
+
+    assert set(refreshed) == {entry["id"] for entry in entries}
+    sidecars = list(tmp_path.glob("*.中英双语.zh-CN.srt"))
+    assert len(sidecars) == len(entries)
+    assert all(expected_time in path.read_text(encoding="utf-8") for path in sidecars)
+    if configured is False and scope == "episode":
+        plugin._auto_transfer_fix_timeline = False
+        entry = entries[0]
+        plugin._entry_map[entry["id"]] = entry
+        operations, skipped, failed = plugin.services.history().existing_timeline_operations([
+            {"target_id": entry["id"], "subtitle_path": str(sidecars[0])},
+        ])
+        assert len(operations) == 1 and not skipped and not failed
+        plugin.services.writer().run_existing_timeline_fix(tmp_path / "manual-timeline", operations)
+        assert fixes == [entry["filename"]]
+        assert adjusted_time in sidecars[0].read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("durable_auto_transfer_queue", [("plugins.v3", "NeoSubtitleMaster")], indirect=True)
 @pytest.mark.parametrize("alternate_count", [0, 1, 2])
 @pytest.mark.parametrize("challenge_scope", ["season", "auto"])
 def test_neo_wechat_verification_pauses_batch_and_keeps_other_sources(

@@ -44,6 +44,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "traditional_to_simplified": False,
     "emby_refresh_after_subtitle_write": False,
     "auto_search_on_transfer": False,
+    "auto_transfer_fix_timeline": True,
     "auto_check_emby_subtitles": False,
     "emby_library_servers": None,
     "emby_query_libraries": None,
@@ -292,6 +293,7 @@ def normalize_plugin_config(
         "traditional_to_simplified": bool(raw_config.get("traditional_to_simplified", False)),
         "emby_refresh_after_subtitle_write": bool(raw_config.get("emby_refresh_after_subtitle_write", False)),
         "auto_search_on_transfer": bool(raw_config.get("auto_search_on_transfer", False)),
+        "auto_transfer_fix_timeline": raw_config.get("auto_transfer_fix_timeline") is not False,
         "auto_check_emby_subtitles": bool(raw_config.get("auto_check_emby_subtitles", False)),
         "emby_library_servers": emby_servers,
         "emby_query_libraries": emby_libraries,
@@ -389,6 +391,7 @@ def build_config_form(
                     _col("VSwitch", {"model": "traditional_to_simplified", "label": "写入前繁体转简体"}, md=3),
                     _col("VSwitch", {"model": "emby_refresh_after_subtitle_write", "label": "写入后扫描 Emby 外挂字幕"}, md=3),
                     _col("VSwitch", {"model": "auto_search_on_transfer", "label": "入库后自动搜索匹配字幕"}, md=3),
+                    _col("VSwitch", {"model": "auto_transfer_fix_timeline", "label": "自动入库时智能调轴"}, md=3),
                 ),
                 _row(
                     _col(

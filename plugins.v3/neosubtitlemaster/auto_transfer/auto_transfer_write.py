@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from app.log import logger
+
 from ..config.config_schema import normalize_auto_multi_subtitle_mode, safe_int
 from ..matching.subtitle_language import (
     auto_language_bucket,
@@ -30,7 +32,7 @@ class AutoTransferWriteCollaborators:
     target_from_entry: Callable[[Dict[str, Any]], Dict[str, Any]]
     detect_language_profile: Callable[[str, bytes], Dict[str, Any]]
     write_operations_to_disk: Callable[..., Tuple[List[Dict[str, Any]], int, int]]
-    prepare_online_ai_subtitle_overrides: Callable[..., Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]
+    prepare_online_ai_subtitle_overrides: Callable[..., Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]]
     submit_autosub_for_entries: Callable[..., Dict[str, Any]]
     select_subtitle_items: Callable[[List[Dict[str, Any]], List[Dict[str, Any]]], List[Dict[str, Any]]]
     subtitle_preference_sort_key: Optional[Callable[[Dict[str, Any]], Tuple[int, int, int, str]]] = None
@@ -175,6 +177,15 @@ class AutoTransferWriteStrategy:
             elif not target_entry_map[owner._normalize_text(item.get("target_id"))].get("_directory_auto_search"):
                 foreign_items.append(item)
 
+        fix_timeline = target_entries[0].get(
+            "_auto_transfer_fix_timeline", getattr(owner, "_auto_transfer_fix_timeline", True),
+        )
+        if not fix_timeline and (direct_items or foreign_items):
+            logger.info(
+                "[NeoSubtitleMaster] 自动入库已按设置跳过智能调轴 target=%s targets=%s",
+                targets[0].get("label"), len(targets),
+            )
+
         written: List[Dict[str, Any]] = []
         write_conflicts: Dict[str, str] = {}
         simplified_count = 0
@@ -184,7 +195,7 @@ class AutoTransferWriteStrategy:
             written, _, simplified_count = self._collaborators.write_operations_to_disk(
                 session_dir=session_dir,
                 operations=operations,
-                fix_timeline=True,
+                fix_timeline=fix_timeline,
                 force_low_confidence=force_low_confidence,
                 write_conflicts=write_conflicts,
             )
@@ -208,6 +219,7 @@ class AutoTransferWriteStrategy:
 
         ai_submit_result: Optional[Dict[str, Any]] = None
         fixed_subtitles: List[Dict[str, Any]] = []
+        ai_sources: List[Dict[str, Any]] = []
         foreign_items = [
             item for item in foreign_items if owner._normalize_text(item.get("target_id")) not in write_conflicts
         ]
@@ -221,7 +233,15 @@ class AutoTransferWriteStrategy:
                 target_entries=foreign_entries,
                 prepared_uploads=foreign_uploads,
                 force_low_confidence=force_low_confidence,
+                fix_timeline=fix_timeline,
             )
+            if fix_timeline:
+                ai_sources = fixed_subtitles
+            else:
+                for entry in foreign_entries:
+                    source = subtitle_overrides.get(owner._normalize_text(entry.get("path")))
+                    if source:
+                        ai_sources.append({"target_id": entry["id"], **source})
             ai_submit_result = self._collaborators.submit_autosub_for_entries(
                 foreign_entries,
                 subtitle_overrides=subtitle_overrides,
@@ -251,10 +271,10 @@ class AutoTransferWriteStrategy:
                 if isinstance(item, dict)
             }
             added_target_ids.discard(None)
-            for fixed_item in fixed_subtitles:
-                target_id = owner._normalize_text(fixed_item.get("target_id"))
+            for source in ai_sources:
+                target_id = owner._normalize_text(source.get("target_id"))
                 if target_id and target_id in added_target_ids:
-                    ai_by_target[target_id] = fixed_item
+                    ai_by_target[target_id] = source
 
         covered_targets = written_by_target.keys() | ai_by_target.keys() | skipped_by_target.keys()
         total_completed = len(covered_targets)

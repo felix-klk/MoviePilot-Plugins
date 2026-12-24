@@ -29,6 +29,7 @@ const localConfig = ref({
   traditional_to_simplified: false,
   emby_refresh_after_subtitle_write: false,
   auto_search_on_transfer: false,
+  auto_transfer_fix_timeline: true,
   auto_check_emby_subtitles: false,
   emby_library_servers: [],
   emby_query_libraries: null,
@@ -344,6 +345,7 @@ function normalizeConfig(input) {
     traditional_to_simplified: Boolean(input?.traditional_to_simplified),
     emby_refresh_after_subtitle_write: Boolean(input?.emby_refresh_after_subtitle_write),
     auto_search_on_transfer: Boolean(input?.auto_search_on_transfer),
+    auto_transfer_fix_timeline: input?.auto_transfer_fix_timeline !== false,
     auto_check_emby_subtitles: Boolean(input?.auto_check_emby_subtitles),
     emby_library_servers: [...new Set(embyServers.filter(name => typeof name === 'string' && name))],
     emby_query_libraries: embyLibraries,
@@ -501,6 +503,13 @@ onMounted(() => {
               label="入库后自动搜索匹配字幕"
               color="info"
               hide-details
+            />
+            <VSwitch
+              v-model="localConfig.auto_transfer_fix_timeline"
+              label="自动入库时智能调轴"
+              color="info"
+              hint="关闭后按字幕原时间戳写入外挂或提交 AI 翻译。"
+              persistent-hint
             />
             <VSwitch
               v-model="localConfig.auto_check_emby_subtitles"

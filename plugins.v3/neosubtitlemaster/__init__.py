@@ -163,7 +163,7 @@ class NeoSubtitleMaster(_PluginBase):
     plugin_name = "NEO字幕大师"
     plugin_desc = "脱胎自 ChineseSubFinder，支持字幕搜索、上传、匹配、改名与智能调轴。"
     plugin_icon = "https://raw.githubusercontent.com/felix-klk/MoviePilot-Plugins/main/icons/hyrule-subtitle-master.png"
-    plugin_version = "1.0.9"
+    plugin_version = "1.0.10"
     plugin_author = "felix-klk"
     author_url = "https://github.com/felix-klk"
     plugin_config_prefix = "neosubtitlemaster_"
@@ -207,6 +207,7 @@ class NeoSubtitleMaster(_PluginBase):
     _ai_link_enabled = True
     _traditional_to_simplified = False
     _auto_search_on_transfer = False
+    _auto_transfer_fix_timeline = True
     _auto_check_emby_subtitles = False
     _emby_library_servers: list[str] = []
     _emby_query_libraries = None
